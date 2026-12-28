@@ -25,7 +25,7 @@ form{display:grid;gap:6px}
 .dim{color:var(--dim)}
 </style>
 <header><h1 id="title"></h1><button id="prev" aria-label="Previous month">‹</button><button id="today">Today</button><button id="next" aria-label="Next month">›</button>
-<div id="now"><span>Editing</span><select id="work"></select><span id="clock"></span><button id="pin">Keep on top</button></div></header>
+<div id="now"><span>Editing</span><select id="work"></select><span id="clock"></span><button id="google">Connect Google Calendar</button><button id="pin">Keep on top</button></div></header>
 <main><div id="cal"></div><aside id="side"></aside></main>
 <script>
 const $=id=>document.getElementById(id);
@@ -52,12 +52,17 @@ function draw(){
   let h=['Mon','Tue','Wed','Thu','Fri','Sat','Sun'].map(x=>`<div class="dow">${x}</div>`).join('');
   for(let i=0;i<42;i++,d.setDate(d.getDate()+1)){const k=key(d),per={};onDay(k).forEach(l=>per[l.id]=(per[l.id]||0)+l.b-l.a);
     h+=`<div tabindex="0" class="day${d.getMonth()!==month.getMonth()?' out':''}${k===sel?' sel':''}${k===key(new Date())?' today':''}" data-day="${k}"><b>${d.getDate()}</b>`
-    +db.shoots.filter(s=>s.date===k).map(s=>`<div class="chip${s.done&&s.edited?' ok':''}">${s.done?'✓ ':''}${esc(s.name)}</div>`).join('')
+    +db.shoots.filter(s=>s.date===k).map(s=>`<div class="chip${s.done&&s.edited?' ok':''}">${s.done?'✓ ':''}${s.from||s.time} ${esc(s.name)}</div>`).join('')
     +Object.entries(per).map(([id,ms])=>`<div class="chip e">${fmt(ms)} ${esc(get(id)?.name||'')}</div>`).join('')+'</div>'}
   $('cal').innerHTML=h;
   $('work').innerHTML='<option value="">Paused</option>'+db.shoots.filter(s=>s.done&&(!s.edited||db.run?.id===s.id)).map(s=>`<option value="${s.id}">${esc(s.name)} (${s.date})</option>`).join('');
   $('work').value=db.run?.id||'';tick();side();
+  const j=JSON.stringify([db.shoots,db.logs]);if(j!==last){last=j;gsync()}
 }
+let last='';
+async function gsync(){const r=await window.desk?.sync({shoots:db.shoots,logs:db.logs}),b=$('google');if(!r)return;
+  b.textContent=r.error?'Sync failed':r.ok?'Google synced':'Connect Google Calendar';b.title=r.error||'';}
+setInterval(gsync,300000);
 function side(){
   const day=onDay(sel).sort((a,b)=>a.a-b.a),list=db.shoots.filter(s=>s.date===sel).sort((a,b)=>a.time.localeCompare(b.time)),e=get(editing)||{name:'',time:'',desc:''};
   const shot=list.filter(s=>s.done).reduce((t,s)=>t+s.mins*6e4,0),ed=day.reduce((t,l)=>t+l.b-l.a,0);
@@ -65,7 +70,7 @@ function side(){
   <p class="dim">Shooting ${fmt(shot)}, editing ${fmt(ed)}</p><div class="bar" title="Editing from 00:00 to 24:00">${day.map(l=>`<i style="left:${(l.a-l.start)/l.len*100}%;width:${(l.b-l.a)/l.len*100}%"></i>`).join('')}</div>`
   +day.map(l=>`<div class="dim">${hm(l.a)}–${hm(l.b)} ${esc(get(l.id)?.name||'')} (${fmt(l.b-l.a)})</div>`).join('');
   h+=list.map(s=>`<div class="card" data-id="${s.id}"><h2>${s.time} ${esc(s.name)}</h2><p>${esc(s.desc)}</p>
-  <div class="row"><label class="row"><input type="checkbox" data-f="done" ${s.done?'checked':''}> Photographed</label><input type="number" min="0" data-f="h" value="${Math.floor(s.mins/60)}" aria-label="Hours">h<input type="number" min="0" max="59" data-f="m" value="${s.mins%60}" aria-label="Minutes">min</div>
+  <div class="row"><label class="row"><input type="checkbox" data-f="done" ${s.done?'checked':''}> Photographed</label>from <input type="time" data-f="from" value="${s.from||''}" aria-label="Shoot start"> to <input type="time" data-f="to" value="${s.to||''}" aria-label="Shoot end"></div>
   <label class="row"><input type="checkbox" data-f="edited" ${s.edited?'checked':''}> Editing done</label>
   <div class="row"><button data-act="timer" class="${db.run?.id===s.id?'on':''}">${db.run?.id===s.id?'Pause editing':'Start editing'}</button><button data-act="edit">Change</button><button data-act="del">Delete</button></div>
   <div class="dim">${s.done&&s.edited?'Finished. ':''}Total: shooting ${fmt(s.mins*6e4)}, editing ${fmt(editMs(s.id))}</div></div>`).join('');
@@ -80,7 +85,9 @@ let n=0;setInterval(()=>{if(!db.run)return;db.run.seen=Date.now();save();tick();
 const pick=el=>{const c=el.closest('[data-day]');if(c){sel=c.dataset.day;editing=null;draw()}};
 $('cal').onclick=e=>pick(e.target);$('cal').onkeydown=e=>{if(e.key==='Enter')pick(e.target)};
 $('side').onchange=e=>{const f=e.target.dataset.f;if(!f)return;const card=e.target.closest('[data-id]'),s=get(card.dataset.id);
-  if(f==='h'||f==='m')s.mins=Math.max(0,(+card.querySelector('[data-f=h]').value||0)*60+(+card.querySelector('[data-f=m]').value||0));
+  if(f==='from'||f==='to'){s[f]=e.target.value;
+    if(!s.from||!s.to){save();return}
+    const min=t=>t.slice(0,2)*60+ +t.slice(3);s.mins=(min(s.to)-min(s.from)+1440)%1440;s.done=true}
   else{s[f]=e.target.checked;if(f==='edited'&&s.edited&&db.run?.id===s.id)pause()}
   save();draw()};
 $('side').onclick=e=>{const a=e.target.dataset.act;if(!a)return;const id=e.target.closest('[data-id]').dataset.id;
@@ -96,6 +103,7 @@ $('prev').onclick=()=>{month.setMonth(month.getMonth()-1);draw()};
 $('next').onclick=()=>{month.setMonth(month.getMonth()+1);draw()};
 $('today').onclick=()=>{sel=key(new Date());month=new Date();month.setDate(1);draw()};
 $('pin').onclick=async()=>$('pin').classList.toggle('on',await window.desk?.pin());
+$('google').onclick=async()=>{const r=await window.desk?.connect();if(r?.error){$('google').textContent='Sync failed';$('google').title=r.error}else gsync()};
 addEventListener('beforeunload',pause);
 draw();
 </script></html>
