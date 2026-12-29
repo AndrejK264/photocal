@@ -103,7 +103,7 @@ $('prev').onclick=()=>{month.setMonth(month.getMonth()-1);draw()};
 $('next').onclick=()=>{month.setMonth(month.getMonth()+1);draw()};
 $('today').onclick=()=>{sel=key(new Date());month=new Date();month.setDate(1);draw()};
 $('pin').onclick=async()=>$('pin').classList.toggle('on',await window.desk?.pin());
-$('google').onclick=async()=>{const r=await window.desk?.connect();if(r?.error){$('google').textContent='Sync failed';$('google').title=r.error}else gsync()};
+$('google').onclick=async()=>{const r=await window.desk?.connect();if(r?.error){alert(r.error)}else gsync()};
 addEventListener('beforeunload',pause);
 draw();
 </script></html>

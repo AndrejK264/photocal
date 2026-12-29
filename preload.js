@@ -1,1 +1,1 @@
-const {contextBridge,ipcRenderer}=require('electron');contextBridge.exposeInMainWorld('desk',{pin:()=>ipcRenderer.invoke('pin')});
+const {contextBridge,ipcRenderer}=require('electron');contextBridge.exposeInMainWorld('desk',{pin:()=>ipcRenderer.invoke('pin'),connect:()=>ipcRenderer.invoke('connect'),sync:s=>ipcRenderer.invoke('sync',s)});
